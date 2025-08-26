@@ -106,14 +106,16 @@ class CrossLinked:
             return False
 
     def results_handler(self, link):
-        url = str(link.get('href')).lower()
-
-        if not extract_subdomain(url).endswith('linkedin.com'):
-            return False
-        elif 'linkedin.com/in' not in url:
+        url = link['href'].lower()
+        if 'linkedin.com/in' not in url:
             return False
 
-        data = self.link_parser(url, link)
+        data = {
+            'url': url,
+            'text': unidecode(link['text']),
+            'title': self.parse_linkedin_title(link['text']),
+            'name': self.parse_linkedin_name(link['text'])
+        }
         self.log_results(data) if data['name'] else False
 
 
@@ -172,8 +174,15 @@ def web_request(url, timeout=3, proxies=[], **kwargs):
 def extract_links(resp):
     links = []
     soup = BeautifulSoup(resp.content, 'lxml')
-    for link in soup.findAll('a'):
-        links.append(link)
+
+    # Only grab Google result <a><h3> blocks
+    for result in soup.select("a[href] h3"):
+        parent = result.find_parent("a", href=True)
+        if parent and "linkedin.com/in/" in parent['href']:
+            links.append({
+                "href": parent['href'],
+                "text": result.get_text()
+            })
     return links
 
 
